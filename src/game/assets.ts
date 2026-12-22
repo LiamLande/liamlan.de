@@ -1,10 +1,11 @@
 import { FileLoader, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture, TextureLoader } from 'three'
+import { propsReady } from './props'
 
 // Everything in public/scene is built by tools/scene/build.py. Loading starts as soon as this module does.
 const base = `${import.meta.env.BASE_URL}scene/`
 const textures = new TextureLoader().setPath(base)
 
-const MAPS = ['sky', 'trees', 'waves', 'redwall', 'redwall_n', 'redsiding', 'redsiding_n', 'asphalt', 'asphalt_n', 'grass', 'grass_n', 'gravel', 'gravel_n', 'deck', 'deck_n'] as const
+const MAPS = ['sky', 'trees', 'waves', 'redwall', 'redwall_n', 'redsiding', 'redsiding_n', 'asphalt', 'asphalt_n', 'grass', 'grass_n', 'gravel', 'gravel_n', 'deck', 'deck_n', 'board', 'board_n', 'ply', 'ply_n', 'floor', 'floor_n', 'props', 'props_r'] as const
 type MapName = (typeof MAPS)[number]
 const map = {} as Record<MapName, Texture>
 const land = { height: new Uint16Array(), mask: new Uint8Array(), trees: new Int16Array() }
@@ -34,6 +35,7 @@ async function binary(name: string) {
 }
 
 export const ready = Promise.all([
+  propsReady,
   ...MAPS.map(async (name) => {
     const t = await textures.loadAsync(`${name}.webp`)
     t.colorSpace = name === 'waves' || name.endsWith('_n') ? NoColorSpace : SRGBColorSpace
