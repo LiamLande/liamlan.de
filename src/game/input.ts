@@ -1,12 +1,14 @@
 import { game } from './state'
 
 /** Keyboard, mouse drag and touch all end up here. */
-export const input = { x: 0, y: 0, stick: { x: 0, y: 0 }, steer: 0, strokes: 0, use: 0, reset: 0 }
+export const input = { x: 0, y: 0, stick: { x: 0, y: 0 }, steer: 0, turn: 0, ahead: false, strokes: 0, use: 0, reset: 0 }
 const down = new Set<string>()
 
 function read() {
   const k = (...c: string[]) => (c.some((x) => down.has(x)) ? 1 : 0)
-  input.x = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft')
+  input.x = k('KeyD') - k('KeyA')
+  input.turn = k('ArrowRight') - k('ArrowLeft')
+  input.ahead = down.has('KeyC')
   input.y = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown')
 }
 
@@ -38,7 +40,7 @@ export function attachInput(el: HTMLElement) {
     if (e.pointerId !== id) return
     const s = e.pointerType === 'touch' ? 0.007 : 0.005
     game.cam.yaw -= (e.clientX - px) * s
-    game.cam.pitch = Math.min(1.1, Math.max(-0.08, game.cam.pitch + (e.clientY - py) * s * 0.7))
+    game.cam.pitch = Math.min(1.1, Math.max(-1.1, game.cam.pitch + (e.clientY - py) * s * 0.7))
     game.cam.lastDrag = game.time
     px = e.clientX
     py = e.clientY

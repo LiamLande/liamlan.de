@@ -21,7 +21,7 @@ export const game = {
     race: null as null | number, best: null as null | number, finished: null as null | number,
     note: '', noteAt: -9, quality: 0,
   },
-  cam: { yaw: 0, pitch: 0.24, lastDrag: -9 },
+  cam: { yaw: 0, pitch: 0.04, lastDrag: -9 },
   time: 0,
 }
 
@@ -60,23 +60,4 @@ export function canStand(x: number, z: number) {
 export function groundY(z: number) {
   if (z < 11) return 0
   return z > 13 ? DOCK_Y : DOCK_Y * ((z - 11) / 2)
-}
-
-/** Longest distance the camera can sit from `from` along `dir` before it hits a wall. */
-export function cameraReach(from: Vector3, dir: Vector3, max: number) {
-  let best = max
-  for (const s of solids) {
-    let t0 = 0
-    let t1 = best
-    const slab = (o: number, d: number, lo: number, hi: number) => {
-      if (Math.abs(d) < 1e-6) return o > lo && o < hi
-      const a = (lo - o) / d
-      const c = (hi - o) / d
-      t0 = Math.max(t0, Math.min(a, c))
-      t1 = Math.min(t1, Math.max(a, c))
-      return t0 < t1
-    }
-    if (slab(from.x, dir.x, s.x0 - 0.2, s.x1 + 0.2) && slab(from.z, dir.z, s.z0 - 0.2, s.z1 + 0.2) && slab(from.y, dir.y, 0, s.y1)) best = Math.min(best, t0)
-  }
-  return Math.max(0.5, best)
 }

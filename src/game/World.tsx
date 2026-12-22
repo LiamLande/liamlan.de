@@ -3,17 +3,21 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { DirectionalLight, Group, InstancedMesh, Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import { useStore } from '../store'
 import { Boathouse, SCREEN } from './Boathouse'
-import { HAZE, HAZE_DENSITY, Landscape, SUN } from './Landscape'
+import { Landscape } from './Landscape'
+import { HAZE, HAZE_DENSITY, SUN } from './light'
 import { Hull, OUTBOARD, makeOar } from './Scull'
 import { attachInput, input, isRunning } from './input'
 import { Rig, mixPose, newPose, sitPose, walkPose } from './rig'
 import { GATE, mooring, oarDirection, rowPose, smooth, stepBoat, stroke } from './rowing'
-import { DOCK_Y, WATER_Y, cameraReach, canStand, game, groundY } from './state'
+import { DOCK_Y, WATER_Y, canStand, game, groundY } from './state'
 
 const DESK = { x: 4.3, z: -2.5, heading: Math.PI / 2 }
 const angleTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const X = new Vector3(1, 0, 0)
+/** Eye height of someone 2.06 m tall, and how far down they look at the oar handles. */
+const EYE = 1.92
+const ROW_PITCH = 0.2
 
 export function World() {
   const { camera, gl, setDpr } = useThree()
@@ -25,7 +29,7 @@ export function World() {
   const r = useMemo(() => ({
     pose: newPose(), goal: newPose(), idle: newPose(), look: new Vector3(0, 2.4, 6), eye: new Vector3(), want: new Vector3(), dir: new Vector3(),
     tmp: new Vector3(), q: new Quaternion(), mode: 'intro', since: 0, slow: 0, level: 0, seen: { strokes: 0, use: 0, reset: 0 }, o: new Object3D(),
-    puddles: Array.from({ length: 24 }, () => ({ x: 0, z: 0, age: 99 })), next: 0, wasDrive: false,
+    puddles: Array.from({ length: 24 }, () => ({ x: 0, z: 0, age: 99 })), ahead: 0, next: 0, wasDrive: false,
     from: new Vector3(), fromLook: new Vector3(),
   }), [])
 
@@ -56,9 +60,9 @@ export function World() {
     if (mode !== r.mode) {
       // Arriving somewhere new
       if (mode === 'sit') { r.from.copy(camera.position); r.fromLook.copy(r.look) }
-      if (mode === 'row') { cam.yaw = 0; cam.pitch = 0.3; mooring() }
-      if (mode === 'walk' && r.mode === 'row') { mooring(); player.pos.set(1, DOCK_Y, 18); player.heading = -Math.PI / 2; player.speed = 0; cam.yaw = Math.PI + 0.35; cam.pitch = 0.24 }
-      if (mode === 'walk' && (r.mode === 'computer' || r.mode === 'sit')) { player.pos.set(3.6, 0, -2.2); player.heading = -0.9; cam.yaw = 0.5; cam.pitch = 0.24 }
+      if (mode === 'row') { cam.yaw = 0; cam.pitch = ROW_PITCH; mooring() }
+      if (mode === 'walk' && r.mode === 'row') { mooring(); player.pos.set(1, DOCK_Y, 18); player.heading = -Math.PI / 2; player.speed = 0; cam.yaw = Math.PI; cam.pitch = 0.02 }
+      if (mode === 'walk' && (r.mode === 'computer' || r.mode === 'sit')) { player.pos.set(3.6, 0, -2.2); player.heading = -0.9; cam.yaw = 0.5; cam.pitch = 0.04 }
       r.mode = mode
       r.since = 0
       r.seen = { strokes: input.strokes, use: input.use, reset: input.reset }
@@ -81,12 +85,8 @@ export function World() {
         const dz = Math.cos(cam.yaw) * my + Math.sin(cam.yaw) * mx
         const want = Math.atan2(dx, dz)
         player.heading += angleTo(player.heading, want) * Math.min(1, dt * 11)
-        // Let the camera drift in behind you, unless you are steering it yourself.
-        if (game.time - cam.lastDrag > 1.2) {
-          const off = angleTo(cam.yaw, player.heading)
-          if (Math.abs(off) < 2.4) cam.yaw += off * Math.min(1, dt * 1.5)
-        }
       }
+      cam.yaw -= input.turn * 1.9 * dt
       const nx = player.pos.x + Math.sin(player.heading) * player.speed * dt
       const nz = player.pos.z + Math.cos(player.heading) * player.speed * dt
       const x0 = player.pos.x, z0 = player.pos.z
@@ -105,7 +105,7 @@ export function World() {
     // ---- In the scull ----
     if (mode === 'row') {
       if (strokes > 0) stroke()
-      stepBoat(dt, Math.max(-1, Math.min(1, input.x + input.steer)))
+      stepBoat(dt, Math.max(-1, Math.min(1, input.x + input.turn + input.steer)))
       const near = b.ready >= 1 && b.v < 2 && b.z < 30 && Math.abs(b.x) < 11
       if (near && r.since > 3) prompt = { id: 'leaveBoat', label: 'Get out at the dock' }
       if (resets || (used && near && r.since > 3)) store.set({ mode: 'walk' })
@@ -186,25 +186,30 @@ export function World() {
       r.look.lerpVectors(r.fromLook, r.eye.set(SCREEN.x, SCREEN.y, SCREEN.z), e)
       if (k >= 1 && mode === 'sit') store.set({ mode: 'computer', prompt: null })
     } else {
+      // You see through the rower's eyes, both on foot and in the boat.
       const inBoat = mode === 'row'
-      const yaw = cam.yaw + (inBoat ? b.heading : 0)
-      if (inBoat && game.time - cam.lastDrag > 2.5) { cam.yaw += angleTo(cam.yaw, 0) * dt * 1.4; cam.pitch += (0.3 - cam.pitch) * dt * 1.4 }
-      if (inBoat) r.eye.set(b.x + Math.sin(b.heading) * 1.4, WATER_Y + 0.95, b.z + Math.cos(b.heading) * 1.4)
-      else r.eye.copy(player.pos).setY(player.pos.y + 1.62)
-      r.dir.set(-Math.sin(yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), -Math.cos(yaw) * Math.cos(cam.pitch))
-      const reach = inBoat ? (portrait ? 9 : 6.6) : cameraReach(r.eye, r.dir, portrait ? 4.8 : 3.9)
-      r.want.copy(r.eye).addScaledVector(r.dir, reach)
-      const inside = Math.abs(r.want.x) < 6 && r.want.z > -12 && r.want.z < 4
-      if (!inBoat) r.want.y = Math.max(groundY(r.want.z) + 0.25, inside ? Math.min(3.7, r.want.y) : r.want.y)
-      // Ease in after a change of scene, then follow tightly.
-      const blend = Math.min(1, r.since / 1.8)
-      const k = calm ? 1 : 1 - Math.exp(-dt * (2.2 + 14 * blend * blend))
+      let yaw = cam.yaw
+      if (inBoat) {
+        // A sculler sits with their back to the bow, and looks over a shoulder to see ahead.
+        if (game.time - cam.lastDrag > 2.5) { cam.yaw += angleTo(cam.yaw, 0) * dt * 1.4; cam.pitch += (ROW_PITCH - cam.pitch) * dt * 1.4 }
+        r.ahead += (Number(input.ahead) - r.ahead) * Math.min(1, dt * 7)
+        yaw += b.heading + Math.PI + r.ahead * 2.75
+        const p = r.pose, lean = p.lean * 0.7
+        r.want.set(-r.ahead * 0.12, p.hip.y + 0.78 * Math.cos(lean) + 0.04, p.hip.z + 0.78 * Math.sin(lean) + 0.06).applyQuaternion(rig.group.quaternion).add(rig.group.position)
+      } else {
+        const bob = calm ? 0 : Math.min(1, player.speed / 2.5)
+        r.want.copy(player.pos)
+        r.want.y += EYE + Math.abs(Math.cos(player.phase)) * 0.035 * bob
+      }
+      const pitch = cam.pitch * (1 - r.ahead)
+      r.dir.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
+      // Ease in after a change of scene, then stay locked to the head.
+      const k = calm || r.since > 1.4 ? 1 : 1 - Math.exp(-dt * (2.5 + 20 * r.since * r.since))
       camera.position.lerp(r.want, k)
-      if (inBoat) r.eye.y -= portrait ? 2.1 : 1.45 // aim low, so the boat sits above the stroke panel
-      r.look.lerp(r.eye, k)
+      r.look.lerp(r.eye.copy(r.want).add(r.dir), k)
     }
     camera.lookAt(r.look)
-    rig.group.visible = camera.position.distanceTo(r.tmp.copy(rig.group.position).setY(rig.group.position.y + (mode === 'sit' || mode === 'computer' ? 1.15 : 1.6))) > 0.75 && mode !== 'intro'
+    rig.group.visible = mode === 'row'
 
     // Keep the shadow area centred on what you are looking at.
     const focus = mode === 'row' ? g.position : mode === 'intro' ? r.tmp.set(0, 0, 8) : player.pos

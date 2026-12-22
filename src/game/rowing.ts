@@ -1,7 +1,8 @@
 import { Vector3 } from 'three'
 import type { Pose } from './rig'
 import { INBOARD } from './Scull'
-import { LANE_X, MOORED, RACE_M, START_Z, game } from './state'
+import { heightAt } from './assets'
+import { LANE_X, MOORED, RACE_M, START_Z, WATER_Y, game } from './state'
 
 export const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t) }
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -63,6 +64,8 @@ export function stepBoat(dt: number, steer: number) {
   }
   b.v = Math.max(0, b.v - (0.05 * b.v + 0.047 * b.v * b.v) * dt)
   b.heading -= steer * (0.1 + 0.055 * b.v) * dt
+  // You row with your back to the lane, so hands-off the boat finds its own way down the middle.
+  if (!steer && Math.abs(b.heading) < 0.5 && Math.abs(b.x - LANE_X) < 9) b.heading += (Math.max(-0.12, Math.min(0.12, (LANE_X - b.x) * 0.03)) - b.heading) * Math.min(1, dt * 0.35 * b.v)
 
   b.rollV += (-b.roll * 26 - b.rollV * 3.2 - steer * b.v * 0.35) * dt
   b.roll += b.rollV * dt
@@ -75,6 +78,7 @@ export function stepBoat(dt: number, steer: number) {
     if (Math.abs(px) >= 4.6) { b.x = px; b.v *= 1 - 1.5 * dt } else { b.z = pz; b.v *= 0.9 }
   }
   if (b.z < 16 || b.z > 395) { b.z = Math.min(395, Math.max(16, b.z)); b.v *= 0.95 }
+  if (heightAt(b.x + Math.sin(b.heading) * 3, b.z + Math.cos(b.heading) * 3) > WATER_Y - 0.25) { b.x = px; b.z = pz; b.v *= 0.9 }
   if (Math.abs(b.x) > 50) { b.x = Math.sign(b.x) * 50; b.v *= 0.95 }
 
   // The 250 m piece starts by itself when you cross the start line.

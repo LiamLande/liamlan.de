@@ -168,6 +168,7 @@ export class Rig {
   }
 
   apply(p: Pose) {
+    this.torso.visible = false // you look out from inside it
     this.pelvis.position.copy(p.hip)
     this.torso.position.copy(p.hip)
     this.torso.rotation.x = p.lean

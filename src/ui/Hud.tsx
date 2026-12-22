@@ -19,6 +19,7 @@ export function Hud() {
   return (
     <>
       <nav className="top">
+        {mode === 'row' && <button id="look-ahead" onPointerDown={() => { input.ahead = true }} onPointerUp={() => { input.ahead = false }} onPointerLeave={() => { input.ahead = false }} onPointerCancel={() => { input.ahead = false }}>Look ahead{!touch && <kbd>C</kbd>}</button>}
         {mode === 'row' && <button id="to-dock" onClick={() => input.reset++}>Back to dock{!touch && <kbd>R</kbd>}</button>}
         <button id="open-cv" onClick={() => set({ mode: 'computer', openOnBoot: 'cv', prompt: null, returnTo: mode === 'row' ? 'row' : 'walk' })}>CV</button>
       </nav>
@@ -44,7 +45,7 @@ function WalkHint({ touch }: { touch: boolean }) {
   if (gone) return null
   return (
     <div className="hint">
-      <p>{touch ? 'Drag the left stick to walk, drag anywhere else to look.' : <><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk, <kbd>Shift</kbd> to run, drag to look.</>}</p>
+      <p>{touch ? 'Drag the left stick to walk, drag anywhere else to look.' : <><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk, <kbd>Shift</kbd> to run, drag or <kbd>←</kbd><kbd>→</kbd> to look.</>}</p>
       <p>The computer is on your left. The scull is out on the dock.</p>
     </div>
   )

@@ -29,25 +29,26 @@ if want('mats'):
     for src,name,t,k,sa in [('weathered_planks','redwall',(138,54,46),.75,.25),('planks_brown_10','redsiding',(130,50,43),.8,.25),('asphalt_04','asphalt',(92,90,88),1.5,1),('forrest_ground_01','grass',(92,104,52),1.1,1.15),('gravel_floor_02','gravel',(118,114,110),1.3,1),('wood_planks_grey','deck',(134,130,122),.9,1)]:
         col(src,name,t,k,sa); put(tex(src,'n',1024),name+'_n.webp',85)
 if want('land'):
-    near=np.load(R+'near.npz'); far=np.load(R+'dem.npz')
+    near=np.load(R+'site.npz'); mid=np.load(R+'mid.npz'); far=np.load(R+'dem.npz') # 10, 25 and 110 m between points
     def fields(d):
         z=d['z']; t=d['t']; w=((t=='InnsjøRegulert')|((t=='None')&(abs(z-150)<.6))).astype(float); return z,w,(t=='Skog').astype(float),(t=='DyrketMark').astype(float)
     def samp(d,f,e,n):
         s=len(d['z']); x=np.clip((e-d['e0'])/d['step'],0,s-1.001); y=np.clip((n-d['n0'])/d['step'],0,s-1.001); i,j=x.astype(int),y.astype(int); u,v=x-i,y-j
         return [(q[j,i]*(1-u)+q[j,i+1]*u)*(1-v)+(q[j+1,i]*(1-u)+q[j+1,i+1]*u)*v for q in f]
-    E0=576458+500*2.5; N0=7028504+(800-598)*2.5; f=np.array([-.1,.995]); left=np.array([-f[1],f[0]])
-    ff,fn=fields(far),fields(near)
+    # The real boathouse on the east shore, facing Tronoya. The dock points a little north of west.
+    E0,N0=577651,7030629; f=np.array([-.965,.262]); left=np.array([-f[1],f[0]])
+    ff,fm,fn=fields(far),fields(mid),fields(near)
     noise=lambda x,z,s:np.sin(x/s+1.3*np.sin(z/s*.7))*np.cos(z/s*1.1+np.sin(x/s*.6))
     def ground(x,z):
-        e=E0+f[0]*z+left[0]*x; n=N0+f[1]*z+left[1]*x; a=samp(near,fn,e,n); b=samp(far,ff,e,n)
-        inside=np.minimum.reduce([e-near['e0'],n-near['n0'],near['e0']+1960-e,near['n0']+1960-n]); k=np.clip(inside/150,0,1); h,w,s,g=[p*k+q*(1-k) for p,q in zip(a,b)]
+        e=E0+f[0]*z+left[0]*x; n=N0+f[1]*z+left[1]*x; v=samp(far,ff,e,n)
+        for d,fd in ((mid,fm),(near,fn)):
+            m=(len(d['z'])-1)*d['step']; k=np.clip(np.minimum.reduce([e-d['e0'],n-d['n0'],d['e0']+m-e,d['n0']+m-n])/150,0,1); v=[p*k+q*(1-k) for p,q in zip(samp(d,fd,e,n),v)]
+        h,w,s,g=v
         h=(h-150)*1.15+(.5-w)*3
-        # The real hill stands further back; bring it up behind the boathouse as in the photos.
-        d=np.clip((-z-24)/150,0,1); bump=62*d*d*(3-2*d)*np.exp(-((x+20)/330)**2)*np.clip((620+z)/300,0,1); h=np.where(d>0,np.maximum(h,bump+noise(x,z,37)*3*d),h); s=np.maximum(s,(bump>1.5)*1.); g=np.where(bump>1.5,0,g)
         # The yard, its bank and the open water in front of it are set by hand.
         bank=13+1.3*noise(x+9,x*0+3,17)+np.maximum(0,np.abs(x)-45)*-.02; yard=np.where(z<bank-2.2,0,np.maximum(-3,-(z-bank+2.2)*.27)); yard=np.where((np.abs(x)>17)&(z<bank-2.2),.12*np.minimum(4,np.abs(x)-17)+.12*noise(x,z,5),yard)
         r=np.clip((np.hypot(x/1.25,(z+4))-46)/34,0,1); r=r*r*(3-2*r); h=yard*(1-r)+h*r; s=s*(r>.55); g=g*(r>.9)
-        lane=(np.abs(x-5)<26)&(z>16)&(z<330); h=np.where(lane,np.minimum(h,-2.5),h); return h,s,g
+        lane=(np.abs(x-5)<14)&(z>16)&(z<330); h=np.where(lane,np.minimum(h,-2.5),h); return h,s,g
     N=257; u=np.linspace(-1,1,N); ax=np.sign(u)*(np.abs(u)*70+np.abs(u)**3.2*1530); X,Z=np.meshgrid(ax,ax); h,s,g=ground(X,Z+120*0)
     print('lane',np.round(ground(np.full(8,5.),np.linspace(5,330,8))[0],1),'behind',np.round(ground(np.zeros(6),np.linspace(-10,-400,6))[0],1))
     q=np.clip((h+10)/400*65535,0,65535).astype('<u2'); mask=np.stack([(s*255).astype(np.uint8),(g*255).astype(np.uint8)],2)
@@ -56,7 +57,7 @@ if want('land'):
         a=rng.random(n)*6.2832; r=np.sqrt(rng.random(n)*(rmax**2-rmin**2)+rmin**2); x,z=r*np.cos(a),r*np.sin(a); H,S,G=ground(x,z); m=keep(H,S,G,x,z); T.append(np.c_[x[m],H[m],z[m],kind(m.sum(),H[m],x[m],z[m])])
     def conif(n,H,x,z):
         sp=rng.choice([0,5,2,3,1,4],n,p=[.16,.07,.4,.27,.04,.06]); ht=np.where(np.isin(sp,[2,3]),rng.uniform(8,19,n),rng.uniform(13,20,n)); lf=rng.random(n)<np.clip(.55-H/45,.06,.5); return np.c_[np.where(lf,6,sp),np.where(lf,rng.uniform(5,10,n),ht)]
-    island=lambda x,z:(x>15)&(x<125)&(z>45)&(z<190)
+    island=lambda x,z:(x>18)&(x<115)&(z>75)&(z<135)
     def pines(n,H,x,z): sp=rng.choice([4,7,0,2],n,p=[.55,.2,.15,.1]); return np.c_[sp,np.where(sp==7,rng.uniform(7,11,n),rng.uniform(12,18,n))]
     clear=lambda x,z:(np.abs(x)>19)|(z<-19)
     scatter(60000,1100,330,conif,lambda H,S,G,x,z:(H>.6)&(S>.45))

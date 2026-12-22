@@ -2,7 +2,7 @@ import { club, site } from '../site'
 import { useMemo } from 'react'
 import { CanvasTexture, DoubleSide, ExtrudeGeometry, InstancedMesh, MeshStandardMaterial, Object3D, SRGBColorSpace, Shape, Texture, Vector2 } from 'three'
 import { assets } from './assets'
-import { woodBox } from './Landscape'
+import { woodBox } from './Dock'
 import { Hull, makeOar } from './Scull'
 import { planks, screenTexture } from './textures'
 
