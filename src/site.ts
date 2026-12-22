@@ -1,7 +1,7 @@
 // Everything personal that is not a document lives here. Documents live in /content.
 export const site = {
   name: 'Liam Lande',
-  tagline: "I'm 6′9″, social and study computer engineering at NTNU. My rowing ambition is severely over my actual level at the moment.",
+  tagline: "I'm social and study computer engineering at NTNU. My rowing ambition is severely over my actual level at the moment.",
   email: 'liam.lande@gmail.com',
   links: [
     { label: 'GitHub', href: 'https://github.com/LiamLande' },
