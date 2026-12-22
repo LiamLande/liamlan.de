@@ -1,6 +1,6 @@
 # Boathouse portfolio
 
-A portfolio you can walk around: a boathouse by a fjord, a single scull to row, and a computer with a CV and research folder.
+A portfolio you can walk around: the Trondhjems Roklub boathouse on Jonsvannet, a single scull to row, and a computer with a CV and research folder.
 
 ## Run it
 
@@ -29,14 +29,21 @@ Only put files in `content/` that you are happy to publish.
 
 ## Controls
 
-- **On foot:** WASD or arrows, Shift to run, drag to look, E to use things.
-- **Rowing:** Space (or W) at the catch, A and D to steer, R to go back to the dock.
+- **On foot:** WASD, Shift to run, drag or left and right arrows to look, E to use things.
+- **Rowing:** Space (or W) at the catch, A and D to steer, hold C to look ahead, R to go back to the dock.
 - **Touch:** on-screen stick and buttons.
 
 ## How it is put together
 
 - `src/game/rowing.ts`: stroke timing, boat physics, and the rower's body position
-- `src/game/rig.ts`: the character; knees and elbows are solved from hands and feet
+- `src/game/rig.ts`: the rower's own arms and legs, seen from inside
 - `src/game/World.tsx`: the frame loop, walking, cameras
-- `src/game/Boathouse.tsx`, `Landscape.tsx`, `Scull.tsx`: the models, all built in code
+- `src/game/Boathouse.tsx`, `Interior.tsx`, `Yard.tsx`, `Dock.tsx`, `Scull.tsx`: the buildings and the boat
+- `src/game/Terrain.tsx`, `Forest.tsx`, `Shore.tsx`, `Water.tsx`, `Sky.tsx`: the place
+- `public/scene/`: textures, terrain and trees, made by `tools/scene/` from source files that are not in this repo
 - `src/os/`: the desktop, which is ordinary React and works without 3D
+
+## Credits
+
+- Terrain heights: © Kartverket, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), adapted
+- Textures, sky and scanned objects: [Poly Haven](https://polyhaven.com/), CC0

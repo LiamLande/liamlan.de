@@ -24,6 +24,9 @@ kbd { display: inline-block; min-width: 1.7em; padding: 0 .4em; margin-right: 4p
 .intro .primary:disabled { opacity: .75; cursor: progress; }
 .intro button:hover:not(:disabled), .top button:hover, .prompt:hover { filter: brightness(1.07); }
 
+.intro .credit { position: fixed; right: 14px; bottom: 8px; margin: 0; font-size: 12px; opacity: .8; }
+.intro .credit a { color: inherit; }
+
 /* Walking and rowing */
 .top { position: fixed; top: 14px; right: 14px; display: flex; gap: 8px; }
 .top button { min-height: 44px; }

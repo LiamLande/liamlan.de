@@ -16,7 +16,7 @@ export default function Scene() {
       camera={{ fov: 50, near: 0.05, far: 2600 }}
       frameloop={mode === 'computer' ? 'never' : 'always'}
       onCreated={() => set({ sceneReady: true })}
-      aria-label="3D boathouse by a fjord"
+      aria-label="The boathouse on Jonsvannet in 3D"
     >
       <World />
     </Canvas>

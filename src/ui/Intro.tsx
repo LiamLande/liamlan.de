@@ -16,6 +16,7 @@ export function Intro({ can3d }: { can3d: boolean }) {
         <button id="skip-cv" onClick={() => set({ mode: 'computer', openOnBoot: 'cv' })}>Skip to CV</button>
       </div>
       {!can3d && <p className="small">This browser can't show the 3D boathouse, but everything else is on the computer.</p>}
+      {can3d && <p className="credit">Terrain: <a href="https://www.kartverket.no/" target="_blank" rel="noreferrer">© Kartverket</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>), adapted</p>}
     </section>
   )
 }
