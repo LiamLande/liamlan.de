@@ -80,7 +80,7 @@ function RowPanel({ touch }: { touch: boolean }) {
       if (o.rate) o.rate.textContent = b.rate ? String(Math.round(b.rate)) : '–'
       const shown = b.race ?? b.finished
       if (o.time) o.time.textContent = shown !== null ? clock(shown) : '–'
-      if (o.label) o.label.textContent = b.finished !== null ? (b.finished === b.best ? 'Your best yet' : 'Finished') : '250 m'
+      if (o.label) o.label.textContent = b.finished !== null ? (b.finished === b.best ? 'New best' : 'Finished') : '250 m'
       if (o.best) o.best.textContent = b.best ? clock(b.best) : '–'
       if (b.strokes > 4) setStarted(true)
     }
@@ -94,13 +94,17 @@ function RowPanel({ touch }: { touch: boolean }) {
         <p className="tip">{touch ? 'Tap Row each time the marker reaches the white line. Steer with the arrows.' : <>Press <kbd>Space</kbd> each time the marker reaches the white line. Steer with <kbd>A</kbd> <kbd>D</kbd>.</>}</p>
       )}
       <b className="note" ref={ref('note')} aria-live="off" />
-      <div className="beat"><i ref={zone} className="zone" /><i className="line" /><i ref={dot} className="dot" /></div>
-      <dl>
-        <div><dt>Split /500 m</dt><dd ref={ref('split')}>–</dd></div>
-        <div><dt>Strokes/min</dt><dd ref={ref('rate')}>–</dd></div>
-        <div><dt ref={ref('label')}>250 m</dt><dd ref={ref('time')}>–</dd></div>
-        <div><dt>Best</dt><dd ref={ref('best')}>–</dd></div>
-      </dl>
+      <div className="strip">
+        <dl>
+          <div><dt>/500 m</dt><dd ref={ref('split')}>–</dd></div>
+          <div><dt>Strokes/min</dt><dd ref={ref('rate')}>–</dd></div>
+        </dl>
+        <div className="beat"><i ref={zone} className="zone" /><i className="line" /><i ref={dot} className="dot" /></div>
+        <dl>
+          <div><dt ref={ref('label')}>250 m</dt><dd ref={ref('time')}>–</dd></div>
+          <div><dt>Best</dt><dd ref={ref('best')}>–</dd></div>
+        </dl>
+      </div>
     </div>
   )
 }
@@ -135,8 +139,8 @@ function RowTouch() {
   return (
     <div className="pads">
       <button aria-label="Steer left" {...steer(-1)}>←</button>
-      <button className="pull" onPointerDown={() => input.strokes++}>Row</button>
       <button aria-label="Steer right" {...steer(1)}>→</button>
+      <button className="pull" onPointerDown={() => input.strokes++}>Row</button>
     </div>
   )
 }
