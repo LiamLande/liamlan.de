@@ -5,8 +5,15 @@ R='/home/user/work/ref/'; O=__file__.rsplit('/',3)[0]+'/public/scene/'; rng=np.r
 want=lambda n: not only or n in only
 enc=lambda c:(np.clip(c,0,1)**(1/2.2)*255+.5).astype(np.uint8)
 if want('sky'):
-    a=hdr.read(R+'ph/soil_4k.hdr')[:1080]; g=a.mean(2,keepdims=True); a=(g+(a-g)*.55)*np.array([.93,.99,1.09]); a/=np.median(a[300:1000]); a=np.where(a<1.6,a**1.45,a)
-    print('sky pct',np.percentile(a,[1,50,95,99.9,100])); Image.fromarray(enc(a/3.2)).save(O+'sky.webp',quality=88,method=6)
+    a=hdr.read(R+'ph/soil_4k.hdr')[:1080]; g=a.mean(2,keepdims=True); a=(g+(a-g)*.45)/np.median(g[300:1000]); up=(1023.5-np.arange(1080))[:,None,None]/1024*90 # degrees above the horizon
+    def blur(x,s):
+        k=np.exp(-.5*(np.arange(-3*s,3*s+1)/s)**2); k/=k.sum(); x=np.pad(x,((3*s,3*s),(0,0)),'edge'); f=lambda v,n:np.fft.irfft(np.fft.rfft(v,axis=n)*np.fft.rfft(np.r_[k[3*s:],np.zeros(v.shape[n]-len(k)),k[:3*s]])[(slice(None),None) if n==0 else (None,slice(None))],v.shape[n],axis=n)
+        return f(f(x,0)[3*s:-3*s],1)
+    # Deepen the cloud layers, cool the shadows, and let the overcast thin out to a pale band above the hills.
+    l=np.log(np.maximum(g[...,0]/np.median(g[300:1000]),.05)); wide=blur(l,150); mid=blur(l,24); m=(wide*.9+(mid-wide)*2.1+(l-mid)*1.5)[...,None]; a=a*np.exp(m-l[...,None])*np.interp(up,[0,12,35,90],[1.0,.97,.86,.72])
+    t=np.clip(a.mean(2,keepdims=True),0,1); a=a*(np.array([.88,.98,1.13])*(1-t)+np.array([.97,1,1.05])*t)
+    band=np.exp(-(np.maximum(up-2.5,0)/4.5)**2); a=a*(1-.62*band)+np.array([1.02,1.06,1.11])*.62*band*np.clip(.8+.25*np.exp(wide[...,None]),.8,1.15)
+    a=np.where(a>1.5,1.5+(a-1.5)*.5,a); print('sky pct',np.percentile(a,[1,50,95,99.9,100]),'horizon',a[985:1015].mean((0,1))); Image.fromarray(enc(a/3.2)).save(O+'sky.webp',quality=90,method=6)
 if want('trees'):
     A=np.zeros((2048,2048,4),np.uint8); meta=[]
     G={0:(1.5,.62),1:(1.55,.62),2:(1.7,.7),3:(1.7,.7),4:(1.9,.8),5:(1.5,.62),6:(1.75,.75),7:(1.8,.8)}
@@ -17,7 +24,7 @@ if want('trees'):
 if want('waves'):
     n=512; k=np.fft.fftfreq(n,1/n); kx,ky=np.meshgrid(k,k); m=np.hypot(kx,ky); m[0,0]=1; ang=np.arctan2(ky,kx)
     # Short wind ripples, mostly travelling one way, with a wide spread of directions.
-    S=np.exp(-(4/m)**2)*m**-3.1*np.exp(-(m/150)**2)*(.25+np.cos(ang)**2); H=np.fft.ifft2(np.sqrt(S)*(rng.normal(size=(n,n))+1j*rng.normal(size=(n,n))))
+    S=np.exp(-(5/m)**2)*m**-3.7*np.exp(-(m/90)**2)*(.07+np.cos(ang)**4); H=np.fft.ifft2(np.sqrt(S)*(rng.normal(size=(n,n))+1j*rng.normal(size=(n,n))))
     h=H.real; F=np.fft.fft2(h); sx=np.fft.ifft2(1j*kx*F).real; sy=np.fft.ifft2(1j*ky*F).real; s=np.stack([sx/sx.std(),sy/sx.std(),h/h.std()],2)
     Image.fromarray(np.clip(127.5+s*36,0,255).astype(np.uint8)).save(O+'waves.webp',quality=92,method=6)
 if want('mats'):

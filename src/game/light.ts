@@ -2,7 +2,7 @@ import { Color, Vector3 } from 'three'
 
 export const SUN = new Vector3(-0.35, 0.86, 0.5).normalize()
 /** Colour of far-off air, matched to the sky just above the hills. */
-export const HAZE = new Color(0.6, 0.66, 0.73)
+export const HAZE = new Color(0.64, 0.69, 0.75)
 export const HAZE_DENSITY = 0.00042
 export const NOISE = /* glsl */ `
   float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
