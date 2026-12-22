@@ -1,3 +1,4 @@
+import { ACESFilmicToneMapping } from 'three'
 import { Canvas } from '@react-three/fiber'
 import { useStore } from '../store'
 import { World } from './World'
@@ -10,8 +11,9 @@ export default function Scene() {
     <Canvas
       className="scene"
       shadows="percentage"
+      gl={{ alpha: false, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 0.92 }}
       dpr={[1, 1.75]}
-      camera={{ fov: 50, near: 0.05, far: 1800 }}
+      camera={{ fov: 50, near: 0.05, far: 2600 }}
       frameloop={mode === 'computer' ? 'never' : 'always'}
       onCreated={() => set({ sceneReady: true })}
       aria-label="3D boathouse by a fjord"

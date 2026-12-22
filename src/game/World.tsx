@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { DirectionalLight, Group, InstancedMesh, Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import { useStore } from '../store'
 import { Boathouse, SCREEN } from './Boathouse'
-import { HAZE, Landscape, SUN } from './Landscape'
+import { HAZE, HAZE_DENSITY, Landscape, SUN } from './Landscape'
 import { Hull, OUTBOARD, makeOar } from './Scull'
 import { attachInput, input, isRunning } from './input'
 import { Rig, mixPose, newPose, sitPose, walkPose } from './rig'
@@ -37,6 +37,7 @@ export function World() {
   }, [camera])
   useEffect(() => { if (import.meta.env.DEV) Object.assign(window, { __game: game, __store: useStore, __input: input }) }, [])
 
+  // Runs before the lake draws its mirror image, so both use the same camera.
   useFrame((_, delta) => {
     const dt = Math.min(delta, 1 / 20)
     // On slow devices, give up resolution first and then shadows.
@@ -171,7 +172,7 @@ export function World() {
     if (mode === 'intro') {
       const t = calm ? 0 : game.time
       r.want.set((portrait ? -2.5 : -6.5) + Math.sin(t * 0.12) * 1.6, 2.5 + Math.sin(t * 0.17) * 0.3, portrait ? 40 : 32)
-      r.eye.set(portrait ? 0.4 : -2.2, portrait ? 1 : 2.5, 6)
+      r.eye.set(portrait ? 0.4 : -3, portrait ? 1 : 1.5, 6)
       camera.position.lerp(r.want, Math.min(1, dt * 2))
       r.look.lerp(r.eye, Math.min(1, dt * 2))
     } else if (mode === 'sit' || mode === 'computer') {
@@ -203,32 +204,31 @@ export function World() {
       r.look.lerp(r.eye, k)
     }
     camera.lookAt(r.look)
-    rig.group.visible = camera.position.distanceTo(r.tmp.copy(rig.group.position).setY(rig.group.position.y + (mode === 'sit' || mode === 'computer' ? 1.15 : 1.6))) > 0.75
+    rig.group.visible = camera.position.distanceTo(r.tmp.copy(rig.group.position).setY(rig.group.position.y + (mode === 'sit' || mode === 'computer' ? 1.15 : 1.6))) > 0.75 && mode !== 'intro'
 
     // Keep the shadow area centred on what you are looking at.
     const focus = mode === 'row' ? g.position : mode === 'intro' ? r.tmp.set(0, 0, 8) : player.pos
     sun.current!.target.position.copy(focus)
     sun.current!.position.copy(focus).addScaledVector(SUN, 70)
     sun.current!.target.updateMatrixWorld()
-  })
+  }, -1)
 
   const small = matchMedia('(pointer: coarse)').matches
   return (
     <>
-      <fogExp2 attach="fog" args={[HAZE, 0.0021]} />
-      <hemisphereLight args={['#cfe3ee', '#b98d6a', 1.35]} />
-      <directionalLight ref={sun} castShadow intensity={3.4} color="#ffd9a8" shadow-mapSize={small ? [1024, 1024] : [2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03}>
-        <orthographicCamera attach="shadow-camera" args={[-24, 24, 24, -24, 1, 160]} />
+      <fogExp2 attach="fog" args={[HAZE, HAZE_DENSITY * 1.6]} />
+      <directionalLight ref={sun} castShadow intensity={0.9} color="#fff3e2" shadow-mapSize={small ? [1024, 1024] : [2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03}>
+        <orthographicCamera attach="shadow-camera" args={[-26, 26, 26, -26, 1, 160]} />
       </directionalLight>
       <Landscape />
       <Boathouse />
       <primitive object={rig.group} />
       <group ref={boat}>
-        <Hull color="#f6f1e6" />
+        <Hull color="#eef0ee" />
         {oars.map((o, i) => <primitive key={i} object={o.group} />)}
       </group>
       <instancedMesh ref={rings} args={[undefined, undefined, 24]} frustumCulled={false}>
-        <ringGeometry args={[0.72, 0.8, 28]} /><meshBasicMaterial color="#fff3dc" transparent opacity={0.45} depthWrite={false} />
+        <ringGeometry args={[0.72, 0.8, 28]} /><meshBasicMaterial color="#c9d3da" transparent opacity={0.3} depthWrite={false} />
       </instancedMesh>
     </>
   )

@@ -6,7 +6,9 @@ import { Desktop } from './os/Desktop'
 // Three.js is the heavy part, so it loads after the title screen has painted.
 const Scene = lazy(async () => {
   await document.fonts.load('700 100px "Familjen Grotesk Variable"').catch(() => {})
-  return import('./game/Scene')
+  const [scene, { ready }] = await Promise.all([import('./game/Scene'), import('./game/assets')])
+  await ready
+  return scene
 })
 
 const Hud = lazy(() => import('./ui/Hud').then((m) => ({ default: m.Hud })))

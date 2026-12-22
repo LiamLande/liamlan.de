@@ -7,7 +7,7 @@ export const site = {
     { label: 'GitHub', href: 'https://github.com/LiamLande' },
   ],
   /** Painted above the boathouse doors. */
-  sign: 'BÅTHUS',
+  sign: 'TRONDHJEMS ROKLUB',
 }
 
 /** Club colours (NTNUI). Used by the kit, oars, buoys and interface. */

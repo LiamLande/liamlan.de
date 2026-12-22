@@ -9,7 +9,7 @@ html, body, #root, main { height: 100%; margin: 0; }
 body { background: linear-gradient(#5b9bb8, #a9c8cc 38%, #f4cda9 56%, #2f7f86 57%, #0f4a5e); color: var(--ink); font: 16px/1.5 var(--display); overflow: hidden; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 :focus-visible { outline: 3px solid #f3b53f; outline-offset: 2px; }
-.scene { position: fixed !important; inset: 0; touch-action: none; cursor: grab; }
+.scene { background: #000; position: fixed !important; inset: 0; touch-action: none; cursor: grab; }
 .scene:active { cursor: grabbing; }
 kbd { display: inline-block; min-width: 1.7em; padding: 0 .4em; margin-right: 4px; border-radius: 5px; background: var(--navy); color: var(--paper); font: 600 .82em/1.7 var(--display); text-align: center; }
 
