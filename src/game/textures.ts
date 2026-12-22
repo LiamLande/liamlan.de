@@ -1,6 +1,6 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import { paintWallpaper } from '../wallpaper'
-import { club, site } from '../site'
+import { site } from '../site'
 
 function canvas(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
   const el = document.createElement('canvas')
@@ -209,27 +209,6 @@ export const clubFlag = () => canvas(512, 2048, (c) => {
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   c.fillText('NTNUI ROING', 0, 0, 1080)
-})
-
-export const boardTexture = (text: string, bg: string, ink: string) => canvas(256, 256, (c) => {
-  c.fillStyle = bg
-  c.fillRect(0, 0, 256, 256)
-  c.fillStyle = ink
-  c.font = `700 ${text.length > 3 ? 88 : 128}px "Familjen Grotesk Variable", sans-serif`
-  c.textAlign = 'center'
-  c.textBaseline = 'middle'
-  c.fillText(text, 128, 138)
-})
-
-export const finishTexture = () => canvas(1024, 128, (c) => {
-  c.fillStyle = '#f6f1e6'
-  c.fillRect(0, 0, 1024, 128)
-  c.fillStyle = '#1b2a35'
-  for (let x = 0; x < 6; x++) for (let y = 0; y < 4; y++) if ((x + y) % 2) { c.fillRect(x * 32, y * 32, 32, 32); c.fillRect(832 + x * 32, y * 32, 32, 32) }
-  c.font = '700 96px "Familjen Grotesk Variable", sans-serif'
-  c.textAlign = 'center'
-  c.textBaseline = 'middle'
-  c.fillText('250 M', 512, 70)
 })
 
 export const screenTexture = () => canvas(1280, 720, (c) => {

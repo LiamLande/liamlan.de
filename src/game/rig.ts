@@ -1,6 +1,6 @@
 import { Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'
 import { club } from '../site'
-import { ANKLE, handGeometry, onPlate, shoeGeometry } from './Scull'
+import { handGeometry, onPlate, shoeGeometry } from './Scull'
 import { Tube, cells, curve, mix, paint, smooth, tile } from './shapes'
 import { hash } from './light'
 

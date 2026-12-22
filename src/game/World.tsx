@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { DirectionalLight, Group, InstancedMesh, MeshStandardMaterial, Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three'
+import { DirectionalLight, Group, MeshStandardMaterial, Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import { useStore } from '../store'
 import { Boathouse, SCREEN } from './Boathouse'
 import { Landscape } from './Landscape'
+import { puddle, wake } from './Water'
 import { HAZE, HAZE_DENSITY, SUN } from './light'
 import { GATE, Hull, OUTBOARD, makeOar } from './Scull'
 import { attachInput, input, isRunning } from './input'
@@ -52,7 +53,6 @@ export function World() {
   const { camera, gl, setDpr } = useThree()
   const sun = useRef<DirectionalLight>(null)
   const boat = useRef<Group>(null)
-  const rings = useRef<InstancedMesh>(null)
   const rig = useMemo(() => new Rig(), [])
   const oars = useMemo(() => [makeOar(1, undefined, true), makeOar(-1, undefined, true)], [])
   const seat = useRef<Group>(null)
@@ -60,7 +60,7 @@ export function World() {
   const r = useMemo(() => ({
     pose: newPose(), fov: (camera as PerspectiveCamera).fov, near: false, look: new Vector3(0, 2.4, 6), eye: new Vector3(), want: new Vector3(), dir: new Vector3(),
     tmp: new Vector3(), q: new Quaternion(), mode: 'intro', since: 0, slow: 0, level: 0, seen: { strokes: 0, use: 0, reset: 0 }, o: new Object3D(),
-    puddles: Array.from({ length: 24 }, () => ({ x: 0, z: 0, age: 99 })), ahead: 0, next: 0, wasDrive: false,
+    ahead: 0, wasDrive: false,
     from: new Vector3(), fromLook: new Vector3(),
   }), [])
 
@@ -158,20 +158,11 @@ export function World() {
       if (mode === 'row' && r.wasDrive && !driving) {
         const d = oarDirection(side, held)
         r.tmp.set(side * GATE.x + d.x * OUTBOARD, 0, GATE.z + d.z * OUTBOARD).applyAxisAngle(r.dir.set(0, 1, 0), b.heading)
-        r.puddles[r.next++ % r.puddles.length] = { x: b.x + r.tmp.x, z: b.z + r.tmp.z, age: 0 }
+        puddle(b.x + r.tmp.x, b.z + r.tmp.z, 0.6 + 0.4 * b.power)
       }
     })
     r.wasDrive = driving
-    r.puddles.forEach((p, i) => {
-      p.age += dt
-      const s = p.age > 7 ? 0 : 0.25 + p.age * 0.24
-      r.o.position.set(p.x, WATER_Y + 0.012, p.z)
-      r.o.rotation.x = -Math.PI / 2
-      r.o.scale.set(s, s, s * (1 - p.age / 7))
-      r.o.updateMatrix()
-      rings.current!.setMatrixAt(i, r.o.matrix)
-    })
-    rings.current!.instanceMatrix.needsUpdate = true
+    Object.assign(wake, { x: b.x, z: b.z, heading: b.heading, v: mode === 'row' ? b.v : 0 })
 
     // ---- Body ----
     // The seat is part of the boat, so the rower takes the boat's exact position and roll.
@@ -262,9 +253,6 @@ export function World() {
         <Hull color="#eef0ee" seat={seat} screen={meter.material} />
         {oars.map((o, i) => <primitive key={i} object={o.group} />)}
       </group>
-      <instancedMesh ref={rings} args={[undefined, undefined, 24]} frustumCulled={false}>
-        <ringGeometry args={[0.72, 0.8, 28]} /><meshBasicMaterial color="#c9d3da" transparent opacity={0.3} depthWrite={false} />
-      </instancedMesh>
     </>
   )
 }
