@@ -21,14 +21,19 @@ if want('waves'):
     S=np.exp(-(5/m)**2)*m**-3.7*np.exp(-(m/90)**2)*(.07+np.cos(ang)**4); H=np.fft.ifft2(np.sqrt(S)*(rng.normal(size=(n,n))+1j*rng.normal(size=(n,n))))
     h=H.real; F=np.fft.fft2(h); sx=np.fft.ifft2(1j*kx*F).real; sy=np.fft.ifft2(1j*ky*F).real; s=np.stack([sx/sx.std(),sy/sx.std(),h/h.std()],2)
     Image.fromarray(np.clip(127.5+s*36,0,255).astype(np.uint8)).save(O+'waves.webp',quality=92,method=6)
-if want('mats'):
+if want('mats') or want('wood'):
     def tex(n,m,s=1024): return np.asarray(Image.open(f'{R}ph/t/{n}_{m}_2k.jpg').convert('RGB').resize((s,s),3),np.float32)/255
     def put(a,name,q=82): Image.fromarray((np.clip(a,0,1)*255+.5).astype(np.uint8)).save(O+name,quality=q,method=6)
     def col(src,name,target,contrast=1.,sat=1.,s=1024):
         c=tex(src,'d',s)**2.2; l=c.mean(2,keepdims=True); c=l+(c-l)*sat; c=c/c.mean((0,1)); c=1+(c-1)*contrast; t=(np.array(target)/255)**2.2
         put(np.clip(c*t,0,1)**(1/2.2),name+'.webp')
+if want('mats'):
     for src,name,t,k,sa in [('weathered_planks','redwall',(138,54,46),.75,.25),('planks_brown_10','redsiding',(130,50,43),.8,.25),('asphalt_04','asphalt',(92,90,88),1.5,1),('leafy_grass','grass',(98,104,54),1.,.8),('gravel_floor_02','gravel',(118,114,110),1.3,1),('wood_planks_grey','deck',(134,130,122),.9,1)]:
         col(src,name,t,k,sa); put(tex(src,'n',1024),name+'_n.webp',85)
+if want('mats') or want('wood'):
+    # Inside the boathouse: unpainted boards, plywood and the worn floor.
+    for src,name,t,k,sa,s in [('brown_planks_09','board',(138,124,108),.9,.7,1024),('plywood','ply',(178,156,126),.85,.5,768),('concrete_floor_worn_001','floor',(112,106,97),1.8,1,768)]:
+        col(src,name,t,k,sa,s); put(tex(src,'n',s),name+'_n.webp',80)
 if want('marks'):
     # One tile of noise and cracks for the ground: distance to the wide cracks, to the fine web, and soft noise with 32 cells across.
     n=1024; y,x=np.mgrid[0:n,0:n]/n
