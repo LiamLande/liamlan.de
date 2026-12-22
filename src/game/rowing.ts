@@ -1,16 +1,11 @@
 import { Vector3 } from 'three'
-import type { Pose } from './rig'
-import { INBOARD } from './Scull'
+import { LEG, REACH, shoulder, type Pose } from './rig'
+import { GATE, HEEL, INBOARD, SEAT_Y, onPlate } from './Scull'
+import { mix, smooth } from './shapes'
 import { heightAt } from './assets'
 import { LANE_X, MOORED, RACE_M, START_Z, WATER_Y, game } from './state'
 
-export const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t) }
-const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const rad = Math.PI / 180
-
-/** Where the gate (oar pivot) sits, in boat space. */
-export const GATE = { x: 0.8, y: 0.36, z: -0.15 }
-export const SEAT_Y = 0.24
 
 /** Length of the recovery. A clean rhythm lets you row at a higher rate. */
 export const recoveryTime = () => mix(1.5, 1.0, Math.min(1, game.boat.streak / 8))
@@ -105,52 +100,85 @@ export function mooring() {
   })
 }
 
-export type OarState = { angle: number; tilt: number; feather: number }
-const oar: OarState = { angle: 0, tilt: 0, feather: 0 }
+export type OarState = { angle: number; tilt: number }
+type Stroke = { oars: [OarState, OarState]; feather: number }
+const out: Stroke = { oars: [{ angle: 0, tilt: 0 }, { angle: 0, tilt: 0 }], feather: 0 }
 
-/** Oar position for this moment of the stroke, and the body that goes with it. */
-export function rowPose(p: Pose): OarState {
+/** How far along each part of the stroke is: 0 at the catch, 1 at the finish. */
+const now = { legs: 0, back: 0, arms: 0, tilt: 0, feather: 0 }
+/** The same, at the moment this stage began, so an early stroke carries on from wherever the body was. */
+const from = { ...now }
+let stage = ''
+
+/** With reduced motion the rower only takes a half slide and barely swings. */
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+const CARRY = 0.115, BURIED = 0.25
+const FINISH = -40 * rad
+/** Middle of the palm, measured from the gate. */
+const HOLD = INBOARD - 0.042
+/** The left gate is set higher and the right one lower, so the hands can pass over each other. */
+export const GATE_STEP = 0.011
+const heel = new Vector3(), s0 = new Vector3(), hand = new Vector3()
+
+const gripAt = (side: number, angle: number, tilt: number, to: Vector3) => {
+  const d = HOLD / Math.hypot(1, tilt)
+  return to.set(side * (GATE.x - d * Math.cos(angle)), GATE.y + side * GATE_STEP + d * tilt, -GATE.z + d * Math.sin(angle))
+}
+
+/** Body and oars for this moment of the stroke. The rower moves first and the hands take the oars along. */
+export function rowPose(p: Pose): Stroke {
   const b = game.boat
-  const CATCH = 55 * rad, FINISH = -35 * rad
-  let legs: number, back: number // 0 = compressed / leaning forward, 1 = finish position
+  if (stage !== b.stage) { Object.assign(from, now); stage = b.stage }
   if (b.stage === 'drive') {
+    // Legs, then back, then arms. The blades go in at once and come out as the hands reach the body.
     const s = Math.min(1, b.t)
-    oar.angle = mix(CATCH, FINISH, smooth(s))
-    legs = smooth(s / 0.75)
-    back = smooth((s - 0.3) / 0.6)
-    const inWater = smooth(s / 0.1) * (1 - smooth((s - 0.9) / 0.1))
-    oar.tilt = mix(0.09, 0.225, inWater)
-    oar.feather = 1 - smooth((1 - s) / 0.08)
+    now.legs = mix(from.legs, 1, smooth(s / 0.78))
+    now.back = mix(from.back, 1, smooth((s - 0.14) / 0.72))
+    now.arms = mix(from.arms, 1, smooth((s - 0.42) / 0.58))
+    now.tilt = mix(mix(from.tilt, BURIED, smooth(s / 0.12)), CARRY, smooth((s - 0.84) / 0.13))
+    now.feather = Math.max(from.feather * (1 - smooth(s / 0.08)), smooth((s - 0.94) / 0.06))
   } else {
+    // Hands away, body over, then up the slide. The blades turn square before the catch.
     const r = b.t
-    oar.angle = mix(FINISH, CATCH, smooth(r))
-    legs = 1 - smooth((r - 0.3) / 0.7)
-    back = 1 - smooth(r / 0.5)
-    oar.tilt = 0.09
-    oar.feather = 1 - smooth((r - 0.72) / 0.24)
+    now.arms = 1 - smooth(r / 0.3)
+    now.back = 1 - smooth((r - 0.1) / 0.4)
+    now.legs = 1 - smooth((r - 0.28) / 0.72)
+    now.tilt = CARRY
+    now.feather = 1 - smooth((r - 0.7) / 0.24)
   }
-  if (b.ready < 1) {
-    // Oars are folded along the boat at the dock; hands meet them as they swing out.
-    const k = smooth(b.ready)
-    oar.angle = mix(84 * rad, oar.angle, k)
-    oar.tilt = mix(0.02, oar.tilt, k)
-  }
-  p.hip.set(0, SEAT_Y, mix(0.02, -0.57, legs))
-  p.lean = mix(28, -20, back) * rad
-  p.look = -0.04
-  p.toes = -0.75
-  p.elbowOut = 0.75
+  const legs = calm ? mix(0.45, 1, now.legs) : now.legs, back = calm ? mix(0.3, 0.8, now.back) : now.back
+
+  p.lift = 0.26 * (1 - smooth(legs / 0.5))
+  onPlate(p.lift, heel)
+  // Seat positions with the shins upright and with the legs down
+  const y = SEAT_Y + 0.095, long = heel.z - Math.sqrt(LEG * LEG - (y - heel.y) ** 2), short = -HEEL.z - 0.42
+  p.hip.set(0, y, mix(short, long, legs))
+  p.lean = mix(18, -21, back) * rad
+  p.drop = now.feather
+
+  // The furthest the arms can reach from here
+  shoulder(1, p.hip, p.lean, s0)
+  let lo = -1.2, hi = 1.35
+  for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (gripAt(1, m, now.tilt, hand).distanceTo(s0) < REACH) lo = m; else hi = m }
+  const pulled = mix(lo, FINISH, now.arms)
+  // Folded along the boat at the dock, with the blades lying on the boards. The hands meet them as they swing out.
+  const k = smooth(b.ready), held = smooth((b.ready - 0.5) / 0.45)
+  const angle = mix(82 * rad, pulled, k), tilt = mix(-0.06, now.tilt, k)
+  // The handles overlap in the middle: left over right, and a little ahead of it.
+  const cross = smooth(1 - Math.abs(angle) / 0.62) * k
   for (const i of [0, 1]) {
-    const side = i ? -1 : 1
-    p.feet[i].set(side * 0.07, 0.2, 0.45)
-    const c = Math.cos(oar.angle), s = Math.sin(oar.angle)
-    // The rower faces the stern, so boat space is turned half way round.
-    p.hands[i].set(side * (GATE.x - INBOARD * c), GATE.y + INBOARD * oar.tilt, -GATE.z + INBOARD * s)
+    const side = i ? -1 : 1, o = out.oars[i]
+    o.angle = angle + side * 0.042 * cross
+    o.tilt = tilt + side * 0.014 * cross
+    gripAt(side, o.angle, o.tilt, p.grip[i])
+    if (held < 1) p.grip[i].lerp(hand.set(side * 0.13, 0.6, p.hip.z + 0.4), 1 - held)
+    p.yaw[i] = side * o.angle * held
+    p.rise[i] = -side * o.tilt * held
   }
-  return oar
+  out.feather = now.feather * k
+  return out
 }
 
 const v = new Vector3()
-export function oarDirection(side: number, o: OarState) {
-  return v.set(side * Math.cos(o.angle), -o.tilt, Math.sin(o.angle)).normalize()
-}
+/** Direction from the gate to the blade in boat space, for the oar on `side` (+1 is the rower's right). */
+export const oarDirection = (side: number, o: OarState) => v.set(side * Math.cos(o.angle), -o.tilt, Math.sin(o.angle)).normalize()
